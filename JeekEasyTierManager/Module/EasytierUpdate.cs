@@ -1,14 +1,20 @@
 using System;
 using System.IO;
 using System.IO.Compression;
+using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using HtmlAgilityPack;
 using JeekTools;
 
 namespace JeekEasyTierManager;
 
-public static class EasyTierUpdate
+public static partial class EasyTierUpdate
 {
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
+
+    [GeneratedRegex(@"/EasyTier/EasyTier/releases/tag/v?([^""'\s<>/?#]+)", RegexOptions.IgnoreCase)]
+    private static partial Regex ReleaseTagRegex();
+
     public static string RemoteVersion { get; private set; } = "";
     public static string LocalVersion { get; private set; } = "";
 
@@ -40,22 +46,21 @@ public static class EasyTierUpdate
 
     private static async Task<string> GetLastestVersion()
     {
-        var web = new HtmlWeb();
-        var doc = await web.LoadFromWebAsync(AppSettings.EasyTierLatestReleasePageUrl);
-        if (doc == null)
-            return "";
+        using var request = new HttpRequestMessage(HttpMethod.Get, AppSettings.EasyTierLatestReleasePageUrl);
+        request.Headers.UserAgent.ParseAdd($"JeekEasyTierManager/{AutoUpdate.LocalCommitCount}");
 
-        var link = doc.DocumentNode.SelectSingleNode(
-            "//a[contains(@href, '/EasyTier/EasyTier/releases/tag/')]"
-        );
-        if (link == null)
-            return "";
+        using var response = await Http.SendAsync(request).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
 
-        var href = link.GetAttributeValue("href", "");
-        if (!href.Contains('/'))
-            return "";
+        // GitHub redirects /releases/latest to /releases/tag/vX.Y.Z
+        var finalUri = response.RequestMessage?.RequestUri?.AbsolutePath ?? "";
+        var uriMatch = ReleaseTagRegex().Match(finalUri);
+        if (uriMatch.Success)
+            return uriMatch.Groups[1].Value;
 
-        return href.Split('/')[^1].TrimStart('v');
+        var html = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+        var htmlMatch = ReleaseTagRegex().Match(html);
+        return htmlMatch.Success ? htmlMatch.Groups[1].Value : "";
     }
 
     public static Task<string> GetLastestDownloadUrl()

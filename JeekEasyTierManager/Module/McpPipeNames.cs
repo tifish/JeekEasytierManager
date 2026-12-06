@@ -9,14 +9,12 @@ namespace JeekEasyTierManager;
 /// Named-pipe naming convention shared by the app and the <c>JeekEasyTierManagerMcp</c> stdio
 /// adapter. Compiled into both (the adapter links this file), so the two sides can never drift.
 ///
-/// A pipe replaces a loopback HTTP endpoint for MCP: nothing to allocate, so the name is stable
-/// forever and can be hard-coded in a client config. Debug builds append an instance id derived
-/// from the executable directory so parallel worktree instances never answer for each other.
+/// Release builds use the bare pipe name; Debug builds append an instance id derived from the
+/// executable directory so parallel worktree instances never answer for each other.
 /// </summary>
 public static class McpPipeNames
 {
-    /// <summary>Debug surface: object graph, visual tree, probes. Debug builds only.</summary>
-    public const string DebugBase = "JeekEasyTierManager.Mcp.Debug";
+    public const string PipeBase = "JeekEasyTierManager.Mcp";
 
     /// <summary>
     /// Stable 12-hex identity of an installation, hashed from its executable directory.
@@ -28,11 +26,14 @@ public static class McpPipeNames
             SHA256.HashData(Encoding.UTF8.GetBytes(Normalize(executableDirectory)))
         )[..12].ToLowerInvariant();
 
-    public static string Debug(string? instanceId) => Compose(DebugBase, instanceId);
+    public static string ForCurrentBuild(string executableDirectory) =>
+#if DEBUG
+        Resolve(InstanceId(executableDirectory));
+#else
+        PipeBase;
+#endif
 
-    /// <summary>Resolves a surface name plus an optional instance id to a pipe name. Only the
-    /// debug surface exists today; a future product surface gets its own base name here.</summary>
-    public static string Resolve(string surface, string? instanceId) => Debug(instanceId);
+    public static string Resolve(string? instanceId) => Compose(PipeBase, instanceId);
 
     private static string Compose(string baseName, string? instanceId) =>
         string.IsNullOrWhiteSpace(instanceId) ? baseName : $"{baseName}.{instanceId.Trim()}";

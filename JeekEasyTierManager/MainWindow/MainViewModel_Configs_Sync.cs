@@ -3,12 +3,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Jeek.Avalonia.Localization;
 using JeekTools;
-using Json.Easy;
 
 namespace JeekEasyTierManager;
 
@@ -53,7 +54,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             AddMessage(string.Format(Localizer.Get("Configs_SyncingConfigsWith"), rpcClientIp));
 
-            var remoteFileInfoList = await rpcClient.GetConfigFileInfoList();
+            var remoteFileInfoList = await rpcClient.GetConfigFileInfoListAsync();
             var remoteFileNameIndexDict = new Dictionary<string, int>();
             for (var j = 0; j < remoteFileInfoList.Count; j++)
             {
@@ -106,7 +107,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     .Select(f => f.FileName)
                     .ToList();
                 var fileContentList = await GetConfigFileContent(fileNames);
-                await rpcClient.SendConfigFileContent(fileContentList);
+                await rpcClient.SendConfigFileContentAsync(fileContentList);
                 remoteNeedRefresh = localOnlyFileInfos.Count > 0;
 
                 AddMessage(
@@ -122,7 +123,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     var fileNames = remoteNewerFileInfos
                         .Select(fileInfo => fileInfo.FileName)
                         .ToList();
-                    var remoteFileContentList = await rpcClient.GetConfigFileContent(fileNames);
+                    var remoteFileContentList = await rpcClient.GetConfigFileContentAsync(fileNames);
                     await WriteConfigFileContent(remoteFileContentList);
 
                     AddMessage(
@@ -140,7 +141,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     var fileNames = remoteOnlyFileInfos
                         .Select(fileInfo => fileInfo.FileName)
                         .ToList();
-                    await rpcClient.DeleteExtraConfigs(fileNames);
+                    await rpcClient.DeleteExtraConfigsAsync(fileNames);
                     remoteNeedRefresh = true;
 
                     AddMessage(
@@ -161,7 +162,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                         .Concat(remoteNewerFileInfos)
                         .Select(fileInfo => fileInfo.FileName)
                         .ToList();
-                    var remoteFileContentList = await rpcClient.GetConfigFileContent(fileNames);
+                    var remoteFileContentList = await rpcClient.GetConfigFileContentAsync(fileNames);
                     await WriteConfigFileContent(remoteFileContentList);
                     localNeedRefresh = remoteOnlyFileInfos.Count > 0;
 
@@ -177,7 +178,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             // Refresh configs on remote
             if (remoteNeedRefresh)
-                await rpcClient.RefreshConfigs();
+                await rpcClient.RefreshConfigsAsync();
 
             AddMessage(string.Format(Localizer.Get("Configs_SyncedConfigsWith"), rpcClientIp));
         }
@@ -230,9 +231,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             {
                 try
                 {
-                    var result = await rpcClientAndIp
-                        .Item1!.WithDeadline(DateTime.UtcNow.AddSeconds(2))
-                        .Ping();
+                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                    var result = await rpcClientAndIp.Item1!.PingAsync(cts.Token);
                     if (result)
                     {
                         return rpcClientAndIp;
@@ -266,7 +266,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             $"-p {rpcSocket} -o json peer",
             Encoding.UTF8
         );
-        var peers = JsonFile.FromJson<List<PeerInfo>>(peersJson);
+        var peers = string.IsNullOrWhiteSpace(peersJson)
+            ? []
+            : JsonSerializer.Deserialize(peersJson, EasyTierJsonContext.Default.ListPeerInfo);
         return peers ?? [];
     }
 

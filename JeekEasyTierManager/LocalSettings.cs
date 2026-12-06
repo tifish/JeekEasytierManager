@@ -23,10 +23,10 @@ public class LocalSettings
     {
         await Task.Run(() =>
         {
-            if (JsonSettingsFile.TryLoad(StorageManager.LocalSettingsFile, out LocalSettings loaded))
+            if (JsonSettingsFile.TryLoad(StorageManager.LocalSettingsFile, EasyTierJsonContext.Default.LocalSettings, out LocalSettings loaded))
             {
                 Current = loaded;
-                _baseline = JsonSettingsFile.Clone(loaded);
+                _baseline = JsonSettingsFile.Clone(loaded, EasyTierJsonContext.Default.LocalSettings);
             }
         });
     }
@@ -40,18 +40,19 @@ public class LocalSettings
         {
             Directory.CreateDirectory(StorageManager.LocalConfigDirectory);
             if (
-                JsonSettingsFile.TryMergeAndWrite(
+                JsonSettingsFile.TryMergeAndWrite<LocalSettings>(
                     StorageManager.LocalSettingsFile,
                     _baseline,
                     Current,
                     static _ => { },
                     forceAllLocal: false,
+                    EasyTierJsonContext.Default.LocalSettings,
                     out var merged
                 )
             )
             {
                 Current = merged;
-                _baseline = JsonSettingsFile.Clone(merged);
+                _baseline = JsonSettingsFile.Clone(merged, EasyTierJsonContext.Default.LocalSettings);
             }
         });
     }

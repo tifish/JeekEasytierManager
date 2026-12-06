@@ -17,38 +17,12 @@ using JeekTools;
 namespace JeekEasyTierManager;
 
 /// <summary>
-/// App-specific configuration over the generic <see cref="McpHost"/> in JeekTools: object-graph
-/// roots (App/Desktop/MainWindow/MainVm), '#Name' visual-tree lookup, and the Avalonia tools
-/// (visual_tree, screenshot). Compiled into all configurations, but the listener only starts in
-/// Debug builds. Agents reach it through <c>bin\JeekEasyTierManagerMcp.exe --surface debug</c>,
-/// which forwards stdio to this instance's named pipe — the pipe name carries the worktree's
-/// instance id, so parallel Debug builds never answer for each other.
+/// Unified AOT-safe MCP server over <see cref="McpHost"/> in JeekTools.
+/// Active identically in both Debug and Release builds. Agents reach it through
+/// <c>JeekEasyTierManagerMcp.exe</c>, which forwards stdio to the app's named pipe.
 /// </summary>
 public static class DebugMcpServer
 {
-    // Runtime gate instead of #if DEBUG around the whole file: the code compiles in every
-    // configuration, only Debug builds actually listen.
-    private static readonly bool ListeningEnabled =
-#if DEBUG
-        true;
-#else
-        false;
-#endif
-
-    private static readonly ObjectGraph Graph = new(
-        new ObjectGraphOptions
-        {
-            ResolveRoot = ResolveRoot,
-            RootNamesHelp = "App, Desktop, MainWindow, MainVm",
-            FindNamedChild = (target, name) =>
-                target is Visual visual
-                    ? FindDescendantByName(visual, name)
-                    : throw new InvalidOperationException(
-                        $"'#{name}' requires a Visual; {target.GetType().Name} is not one."
-                    ),
-        }
-    );
-
     private static readonly McpHost Host = CreateHost();
 
     public static void Start() => Host.Start();
@@ -60,13 +34,11 @@ public static class DebugMcpServer
         var host = new McpHost(
             new McpHostOptions
             {
-                ServerName = "jeek-easytier-manager-debug",
-                ServerTitle = "JeekEasyTierManager Debug Server",
-                Graph = Graph,
+                ServerName = "jeek-easytier-manager",
+                ServerTitle = "JeekEasyTierManager MCP Server",
                 GetVersion = () => $"{AutoUpdate.GetLocalCommitCount()}",
-                Enabled = ListeningEnabled,
-                // Named pipe only: no port to collide over between worktree instances.
-                PipeName = McpPipeNames.Debug(McpPipeNames.InstanceId(AppContext.BaseDirectory)),
+                Enabled = true,
+                PipeName = McpPipeNames.ForCurrentBuild(AppContext.BaseDirectory),
                 DefaultPort = 0,
                 UiInvoker = func =>
                     Dispatcher
@@ -78,6 +50,7 @@ public static class DebugMcpServer
             }
         );
 
+        host.AddTool("configs_snapshot", _ => ConfigsSnapshotAsync());
         host.AddTool("visual_tree", VisualTreeAsync);
         host.AddTool("screenshot", _ => ScreenshotAsync());
         return host;
@@ -88,19 +61,28 @@ public static class DebugMcpServer
     private static IClassicDesktopStyleApplicationLifetime? Desktop =>
         Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
 
-    private static object ResolveRoot(string name) =>
-        name switch
+    private static Visual ResolveVisualRoot(string path)
+    {
+        var window =
+            App.MainWindow
+            ?? throw new InvalidOperationException("MainWindow is not created yet.");
+
+        var trimmed = path.Trim();
+        if (string.IsNullOrEmpty(trimmed) || trimmed.Equals("MainWindow", StringComparison.OrdinalIgnoreCase))
+            return window;
+
+        var hashIndex = trimmed.IndexOf('#');
+        if (hashIndex >= 0)
         {
-            "App" => Application.Current
-                ?? throw new InvalidOperationException("Application.Current is null."),
-            "Desktop" => Desktop ?? throw new InvalidOperationException("No desktop lifetime."),
-            "MainWindow" => App.MainWindow
-                ?? throw new InvalidOperationException("MainWindow is not created yet."),
-            "MainVm" => MainViewModel.Instance,
-            _ => throw new InvalidOperationException(
-                $"Unknown root '{name}'. Available roots: App, Desktop, MainWindow, MainVm."
-            ),
-        };
+            var controlName = trimmed[(hashIndex + 1)..];
+            return FindDescendantByName(window, controlName)
+                ?? throw new InvalidOperationException($"Named visual '#{controlName}' not found.");
+        }
+
+        throw new InvalidOperationException(
+            $"Unsupported visual path '{path}'. Use 'MainWindow' or '#ControlName'."
+        );
+    }
 
     private static Visual? FindDescendantByName(Visual root, string name)
     {
@@ -121,23 +103,13 @@ public static class DebugMcpServer
     private static string BuildDescribeText()
     {
         var sb = new StringBuilder();
-        sb.AppendLine(
-            $"JeekEasyTierManager debug MCP server ({AutoUpdate.DisplayVersion})."
-        );
+        sb.AppendLine($"JeekEasyTierManager MCP server ({AutoUpdate.DisplayVersion}).");
         sb.AppendLine($"Pipe: \\\\.\\pipe\\{Host.PipeName}");
         sb.AppendLine($"ProcessId: {Environment.ProcessId}");
         sb.AppendLine($"ExecutablePath: {Environment.ProcessPath}");
         sb.AppendLine($"StorageLocation: {StorageManager.ActiveLocation} ({StorageManager.ActiveRoamingRoot})");
         sb.AppendLine($"Process uptime: {DateTime.Now - Process.GetCurrentProcess().StartTime:hh\\:mm\\:ss}.");
         sb.AppendLine($"Log file: {LogManager.CurrentRollingLogFile}");
-        sb.AppendLine();
-        sb.AppendLine("Roots for object paths:");
-        sb.AppendLine("- App: the Avalonia Application instance");
-        sb.AppendLine("- Desktop: the IClassicDesktopStyleApplicationLifetime (Windows list, Shutdown, ...)");
-        sb.AppendLine("- MainWindow: the main window");
-        sb.AppendLine("- MainVm: MainViewModel.Instance (configs, services, settings)");
-        sb.AppendLine();
-        sb.AppendLine(DebugMcpContract.PathHelp);
         sb.AppendLine();
 
         if (Desktop is not { } desktop)
@@ -160,6 +132,41 @@ public static class DebugMcpServer
         return sb.ToString();
     }
 
+    private static async Task<JsonObject> ConfigsSnapshotAsync()
+    {
+        var snapshot = await OnUiAsync(() =>
+        {
+            var vm = MainViewModel.Instance;
+            var configs = new JsonArray();
+            foreach (var config in vm.Configs)
+            {
+                configs.Add(
+                    (JsonNode)
+                        new JsonObject
+                        {
+                            ["name"] = config.Name,
+                            ["isSelected"] = config.IsSelected,
+                            ["status"] = config.Status.ToString(),
+                        }
+                );
+            }
+
+            return new JsonObject
+            {
+                ["version"] = AutoUpdate.DisplayVersion,
+                ["language"] = Settings.Language,
+                ["storageLocation"] = StorageManager.ActiveLocation.ToString(),
+                ["hasEasyTier"] = vm.HasEasyTier,
+                ["theme"] = Settings.Theme,
+                ["autoRefreshInfo"] = Settings.AutoRefreshInfo,
+                ["hasSyncPassword"] = !string.IsNullOrEmpty(Settings.SyncPassword),
+                ["configs"] = configs,
+            };
+        });
+
+        return McpHost.ToolText(snapshot.ToJsonString());
+    }
+
     #region Avalonia tools
 
     private const int MaxVisualNodes = 2000;
@@ -171,8 +178,7 @@ public static class DebugMcpServer
 
         var text = await OnUiAsync(() =>
         {
-            if (Graph.Resolve(path) is not Visual root)
-                throw new InvalidOperationException($"'{path}' is not a Visual.");
+            var root = ResolveVisualRoot(path);
 
             var sb = new StringBuilder();
             var count = 0;
@@ -221,10 +227,10 @@ public static class DebugMcpServer
         switch (visual)
         {
             case TextBlock { Text.Length: > 0 } textBlock:
-                sb.Append($" Text=\"{ObjectGraph.Truncate(textBlock.Text, 80)}\"");
+                sb.Append($" Text=\"{McpHost.Truncate(textBlock.Text, 80)}\"");
                 break;
             case TextBox { Text.Length: > 0 } textBox:
-                sb.Append($" Text=\"{ObjectGraph.Truncate(textBox.Text, 80)}\"");
+                sb.Append($" Text=\"{McpHost.Truncate(textBox.Text, 80)}\"");
                 break;
         }
 

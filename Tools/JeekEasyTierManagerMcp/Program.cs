@@ -9,10 +9,10 @@ using JeekEasyTierManager;
 // to the running app over a named pipe. Nothing here knows about ports, so the client
 // config never goes stale:
 //
-//   { "command": "C:\\...\\bin\\JeekEasyTierManagerMcp.exe", "args": ["--surface", "debug"] }
+//   { "command": "C:\\...\\JeekEasyTierManagerMcp.exe" }
 //
-// The adapter lives beside the app, so it derives the same instance id from its own folder
-// and talks to the instance it shipped with — parallel Debug worktrees stay separate.
+// Release builds connect to the bare pipe name; Debug builds derive an instance id from
+// their executable directory so parallel worktrees stay separate.
 
 var options = AdapterOptions.Parse(args);
 
@@ -88,7 +88,9 @@ JsonNode OfflineResponse(string? method, JsonNode? id, string reason) =>
                 },
             }),
         "ping" => AdapterText.RpcResult(id, new JsonObject()),
-        "tools/list" => AdapterText.RpcResult(id, new JsonObject { ["tools"] = new JsonArray() }),
+        "tools/list" => AdapterText.RpcResult(
+            id,
+            new JsonObject { ["tools"] = DebugMcpContract.BuildToolList() }),
         "tools/call" => AdapterText.RpcResult(
             id,
             new JsonObject
@@ -98,7 +100,7 @@ JsonNode OfflineResponse(string? method, JsonNode? id, string reason) =>
                     {
                         ["type"] = "text",
                         ["text"] = $"JeekEasyTierManager is not reachable on {options.DescribePipe()}. "
-                            + $"Start the app (a Debug build for the debug surface) and retry. Details: {reason}",
+                            + $"Start JeekEasyTierManager and retry. Details: {reason}",
                     }),
                 ["isError"] = true,
             }),
@@ -134,15 +136,14 @@ internal static class AdapterText
 }
 
 /// <summary>Command line of the adapter.</summary>
-internal sealed record AdapterOptions(string PipeName, string Surface)
+internal sealed record AdapterOptions(string PipeName)
 {
-    public string ServerName => "jeek-easytier-manager-debug";
+    public string ServerName => "jeek-easytier-manager";
 
     public string DescribePipe() => $@"\\.\pipe\{PipeName}";
 
     public static AdapterOptions Parse(string[] args)
     {
-        var surface = "debug";
         string? pipe = null;
         string? instance = null;
 
@@ -152,7 +153,7 @@ internal sealed record AdapterOptions(string PipeName, string Surface)
             switch (args[i])
             {
                 case "--surface" when value is not null:
-                    surface = value;
+                    // Accepted for backwards compatibility; there is a single unified surface.
                     i++;
                     break;
                 case "--pipe" when value is not null:
@@ -168,10 +169,10 @@ internal sealed record AdapterOptions(string PipeName, string Surface)
 
         var pipeName =
             pipe
-            ?? McpPipeNames.Resolve(
-                surface,
-                instance ?? McpPipeNames.InstanceId(AppContext.BaseDirectory));
-        return new AdapterOptions(pipeName, surface);
+            ?? (instance is not null
+                ? McpPipeNames.Resolve(instance)
+                : McpPipeNames.ForCurrentBuild(AppContext.BaseDirectory));
+        return new AdapterOptions(pipeName);
     }
 }
 
@@ -182,11 +183,6 @@ internal sealed class PipeConnection(AdapterOptions options) : IDisposable
     private StreamReader? _reader;
     private StreamWriter? _writer;
 
-    /// <summary>
-    /// Forwards one message and returns the matching response line, or null when the
-    /// message was a notification. Retries once on a broken pipe so an app restart does not
-    /// end the agent's session.
-    /// </summary>
     public async Task<string?> SendAsync(JsonNode message, bool expectsResponse)
     {
         var payload = message.ToJsonString();
@@ -199,8 +195,6 @@ internal sealed class PipeConnection(AdapterOptions options) : IDisposable
                 if (!expectsResponse)
                     return null;
 
-                // Skip server-initiated notifications so they cannot be mistaken for the
-                // reply to this request (the pipe is duplex; the app may push later).
                 while (await reader.ReadLineAsync().ConfigureAwait(false) is { } line)
                 {
                     if (line.Length == 0)

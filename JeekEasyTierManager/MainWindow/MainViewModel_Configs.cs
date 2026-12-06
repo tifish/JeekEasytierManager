@@ -13,22 +13,18 @@ using Jeek.Avalonia.Localization;
 using JeekTools;
 using MsBox.Avalonia;
 using MsBox.Avalonia.Enums;
-using Nett;
 
 namespace JeekEasyTierManager;
 
 public class EasyTierConfig
 {
-    [DataMember(Name = "flags")]
     public EasyTierConfigFlags? Flags { get; set; } = new();
 }
 
 public class EasyTierConfigFlags
 {
-    [DataMember(Name = "dev_name")]
     public string? DevName { get; set; } = "";
 
-    [DataMember(Name = "no_tun")]
     public bool NoTun { get; set; } = false;
 }
 
@@ -52,7 +48,16 @@ public partial class ConfigInfo : ObservableObject
     {
         try
         {
-            return Toml.ReadFile<EasyTierConfig>(GetConfigPath());
+            var table = Toml.ReadFile(GetConfigPath());
+            var flags = table.GetTable("flags");
+            return new EasyTierConfig
+            {
+                Flags = new EasyTierConfigFlags
+                {
+                    DevName = flags.Get("dev_name", ""),
+                    NoTun = flags.Get("no_tun", false),
+                },
+            };
         }
         catch
         {

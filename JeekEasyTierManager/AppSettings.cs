@@ -50,10 +50,10 @@ public class AppSettings
     {
         await Task.Run(() =>
         {
-            if (JsonSettingsFile.TryLoad(SettingsFile, out AppSettings settings))
+            if (JsonSettingsFile.TryLoad(SettingsFile, EasyTierJsonContext.Default.AppSettings, out AppSettings settings))
             {
                 Settings = settings;
-                _baseline = JsonSettingsFile.Clone(settings);
+                _baseline = JsonSettingsFile.Clone(settings, EasyTierJsonContext.Default.AppSettings);
             }
         });
     }
@@ -69,18 +69,19 @@ public class AppSettings
             Directory.CreateDirectory(SettingsDirectory);
             StorageManager.TouchSelfWrite();
             if (
-                JsonSettingsFile.TryMergeAndWrite(
+                JsonSettingsFile.TryMergeAndWrite<AppSettings>(
                     path,
                     _baseline,
                     Settings,
                     static _ => { },
                     forceAllLocal: false,
+                    EasyTierJsonContext.Default.AppSettings,
                     out var merged
                 )
             )
             {
                 Settings = merged;
-                _baseline = JsonSettingsFile.Clone(merged);
+                _baseline = JsonSettingsFile.Clone(merged, EasyTierJsonContext.Default.AppSettings);
                 StorageManager.TouchSelfWrite();
             }
         });

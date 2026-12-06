@@ -43,7 +43,7 @@ public partial class App : Application
             // Set shutdown mode to not exit when all windows are closed
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-            // Debug MCP surface (no-op in Release builds).
+            // Unified MCP server (active in both Debug and Release builds).
             DebugMcpServer.Start();
         }
 
@@ -149,6 +149,7 @@ public partial class App : Application
         _trayIcon?.IsVisible = false;
 
         DebugMcpServer.Stop();
+        RemoteCall.StopServer();
 
         // Clean up resources
         MainViewModel.Instance.Dispose();

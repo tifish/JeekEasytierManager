@@ -4,13 +4,12 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Jeek.Avalonia.Localization;
 using JeekTools;
-using Json.Easy;
-using Nett;
 
 namespace JeekEasyTierManager;
 
@@ -84,7 +83,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     $"-p {rpcSocket} -o json peer",
                     Encoding.UTF8
                 );
-                var peers = JsonFile.FromJson<List<PeerInfo>>(peersJson) ?? [];
+                var peers = string.IsNullOrWhiteSpace(peersJson)
+                    ? []
+                    : JsonSerializer.Deserialize(peersJson, EasyTierJsonContext.Default.ListPeerInfo) ?? [];
                 foreach (var peer in peers)
                     peerInfoRows.Add(new PeerInfoRow(config.Name, peer));
             }
@@ -132,7 +133,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     $"-p {rpcSocket} -o json route",
                     Encoding.UTF8
                 );
-                var routes = JsonFile.FromJson<List<RouteInfo>>(routeJson) ?? [];
+                var routes = string.IsNullOrWhiteSpace(routeJson)
+                    ? []
+                    : JsonSerializer.Deserialize(routeJson, EasyTierJsonContext.Default.ListRouteInfo) ?? [];
                 foreach (var route in routes)
                     routeInfoRows.Add(new RouteInfoRow(config.Name, route));
             }

@@ -5,6 +5,8 @@
 obj
 # Build output of the helper projects; only the root bin directory is version-controlled.
 /Tools/*/bin
+/JeekEasyTierManager/bin
+/publish
 /bin/Config
 /bin/EasyTier
 /bin/Libs
