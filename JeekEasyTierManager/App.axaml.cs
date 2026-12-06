@@ -109,7 +109,13 @@ public partial class App : Application
     private static void UpdateTrayTexts()
     {
         if (_trayIcon != null)
-            _trayIcon.ToolTipText = Localizer.Get("Menu_AppTitle");
+        {
+            var title = Localizer.Get("Menu_AppTitle");
+            _trayIcon.ToolTipText =
+                AutoUpdate.LocalCommitCount <= 0 && !string.IsNullOrEmpty(AutoUpdate.BuildTimeText)
+                    ? $"{title} ({AutoUpdate.DisplayVersion})"
+                    : title;
+        }
         if (_showHideMenuItem != null)
             _showHideMenuItem.Header = Localizer.Get("Menu_ShowHide");
         if (_restartServiceMenuItem != null)

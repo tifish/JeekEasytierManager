@@ -41,25 +41,7 @@ public static class EasyTierUpdate
     private static async Task<string> GetLastestVersion()
     {
         var web = new HtmlWeb();
-
-        string releasePageUrl;
-
-        if (Settings.DisableMirrorDownload)
-        {
-            releasePageUrl = AppSettings.EasyTierLatestReleasePageUrl;
-        }
-        else
-        {
-            var mirror = await GitHubMirrors.GetFastestMirror(
-                AppSettings.EasyTierLatestReleasePageUrl
-            );
-            if (mirror == "")
-                return "";
-
-            releasePageUrl = mirror;
-        }
-
-        var doc = await web.LoadFromWebAsync(releasePageUrl);
+        var doc = await web.LoadFromWebAsync(AppSettings.EasyTierLatestReleasePageUrl);
         if (doc == null)
             return "";
 
@@ -76,19 +58,16 @@ public static class EasyTierUpdate
         return href.Split('/')[^1].TrimStart('v');
     }
 
-    public static async Task<string> GetLastestDownloadUrl()
+    public static Task<string> GetLastestDownloadUrl()
     {
         if (RemoteVersion == "")
-            return "";
+            return Task.FromResult("");
 
         // https://github.com/EasyTier/EasyTier/releases/download/v2.3.2/easytier-windows-x86_64-v2.3.2.zip
         var downloadUrl =
             $"https://github.com/EasyTier/EasyTier/releases/download/v{RemoteVersion}/easytier-windows-x86_64-v{RemoteVersion}.zip";
 
-        if (Settings.DisableMirrorDownload)
-            return downloadUrl;
-
-        return await GitHubMirrors.GetFastestMirror(downloadUrl);
+        return Task.FromResult(downloadUrl);
     }
 
     public static string DownloadUrl { get; private set; } = "";

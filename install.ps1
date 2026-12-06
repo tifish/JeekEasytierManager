@@ -1,8 +1,8 @@
 # JeekEasyTierManager one-click installer.
 # Usage:
 #   irm https://raw.githubusercontent.com/tifish/JeekEasytierManager/main/install.ps1 | iex
-# Mirror for mainland China:
-#   irm https://ghfast.top/https://raw.githubusercontent.com/tifish/JeekEasytierManager/main/install.ps1 | iex
+# Mirror for mainland China (Tencent CNB):
+#   irm https://cnb.cool/tifish-dev/JeekEasytierManager/-/git/raw/main/install.ps1 | iex
 #
 # No registry writes. To uninstall: quit the app, uninstall the services from the app first,
 # then delete %LOCALAPPDATA%\Programs\JeekEasyTierManager and the Start Menu shortcut.
@@ -11,19 +11,15 @@ $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $AppName = "JeekEasyTierManager"
-$ZipName = "$AppName.zip"
+$ZipName = "$AppName-win-x64.zip"
 $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\$AppName"
 $ShortcutPath = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$AppName.lnk"
 
-# Fixed download address of the latest release; no GitHub API calls
-# (api.github.com is rate-limited and unreachable from mainland China).
-$DownloadUrl = "https://github.com/tifish/$AppName/releases/latest/download/$ZipName"
-
-# Same mirror list as GitHubMirrors in JeekTools.NET.
+# Fixed download addresses of the latest release (matches JeekTools.Update);
+# no GitHub API calls.
 $Mirrors = @(
-    $DownloadUrl,
-    ($DownloadUrl -replace '^https://github\.com/', 'https://ghfast.top/https://github.com/'),
-    ($DownloadUrl -replace '^https://github\.com/', 'https://gh-proxy.com/github.com/')
+    "https://cnb.cool/tifish-dev/JeekEasytierManager/-/releases/download/latest/$ZipName",
+    "https://github.com/tifish/JeekEasytierManager/releases/download/latest/$ZipName"
 )
 
 # Abandon a mirror whose average speed over the last 10 seconds stays below
@@ -149,8 +145,7 @@ Get-Process -Name $AppName -ErrorAction SilentlyContinue | ForEach-Object {
 
 # 4. Mirror the package into the install directory, cleaning up files the new
 #    version no longer ships while preserving user data and files the running
-#    EasyTier services keep locked. The exclusion list matches the auto-update
-#    script (bin/AutoUpdate.ps1).
+#    EasyTier services keep locked. The exclusion list matches AutoUpdate.IsUpdatePayloadFile.
 Write-Host "Installing to $InstallDir"
 robocopy $stageDir $InstallDir /MIR /XD Config Settings Logs EasyTier Nssm /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) {

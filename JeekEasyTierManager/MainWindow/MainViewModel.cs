@@ -15,8 +15,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public async Task Init()
     {
-        GitHubMirrors.TestUrl = AppSettings.JeekEasyTierManagerZipUrl;
-
         await LocalSettings.Load();
         StorageManager.Resolve();
 

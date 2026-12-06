@@ -10,10 +10,10 @@ Run in PowerShell:
 irm https://raw.githubusercontent.com/tifish/JeekEasytierManager/main/install.ps1 | iex
 ```
 
-Mirror for mainland China:
+Mirror for mainland China (Tencent CNB):
 
 ```powershell
-irm https://ghfast.top/https://raw.githubusercontent.com/tifish/JeekEasytierManager/main/install.ps1 | iex
+irm https://cnb.cool/tifish-dev/JeekEasytierManager/-/git/raw/main/install.ps1 | iex
 ```
 
 The installer downloads the latest release, installs it to `%LOCALAPPDATA%\Programs\JeekEasyTierManager`, creates a Start Menu shortcut, and starts the app. If the .NET runtime is missing, it runs the bundled `Setup.cmd` to install it first.

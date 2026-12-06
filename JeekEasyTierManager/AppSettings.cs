@@ -33,14 +33,10 @@ public class AppSettings
     );
     public static readonly string NssmPath = Path.Join(AppDirectory, "Nssm", "nssm.exe");
 
-    public static readonly string JeekEasyTierManagerZipUrl =
-        "https://github.com/tifish/JeekEasyTierManager/releases/download/latest_release/JeekEasyTierManager.zip";
-    public static readonly string JeekEasyTierManagerVersionTxtUrl =
-        "https://github.com/tifish/JeekEasyTierManager/releases/download/latest_release/version.txt";
     public static readonly string EasyTierLatestReleasePageUrl =
         "https://github.com/EasyTier/EasyTier/releases/latest";
     public static readonly string HomePageUrl =
-        "https://github.com/tifish/JeekEasyTierManager";
+        "https://github.com/tifish/JeekEasytierManager";
 
     // The roaming Config/Settings locations are resolved at runtime by StorageManager so they follow
     // the active storage mode (Default / Portable / Custom).

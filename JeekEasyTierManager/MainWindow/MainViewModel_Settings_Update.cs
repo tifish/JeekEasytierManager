@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Jeek.Avalonia.Localization;
-using JeekTools;
+using JeekTools.Update;
 using MsBox.Avalonia;
 using MsBox.Avalonia.Enums;
 
@@ -201,9 +201,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         get
         {
             var build = AutoUpdate.GetLocalCommitCount();
-            return build > 0
-                ? string.Format(Localizer.Get("Update_BuildLabel"), build)
-                : Localizer.Get("Update_DevBuild");
+            if (build > 0)
+                return string.Format(Localizer.Get("Update_BuildLabel"), build);
+
+            var devLabel = Localizer.Get("Update_DevBuild");
+            return string.IsNullOrEmpty(AutoUpdate.BuildTimeText)
+                ? devLabel
+                : $"{devLabel} ({AutoUpdate.BuildTimeText})";
         }
     }
 

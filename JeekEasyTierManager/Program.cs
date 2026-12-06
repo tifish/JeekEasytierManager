@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using JeekTools;
+using JeekTools.Update;
 
 namespace JeekEasyTierManager;
 
@@ -17,11 +18,23 @@ class Program
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
     // yet and stuff might break.
     [STAThread]
-    public static void Main(string[] args)
+    public static int Main(string[] args)
     {
+        if (
+            SelfUpdateApplier.TryHandleApplyUpdate(
+                args,
+                out var applyExitCode,
+                isPayloadFile: AutoUpdate.IsUpdatePayloadFile,
+                targetExeName: "JeekEasyTierManager.exe"
+            )
+        )
+            return applyExitCode;
+
         using var singleInstance = new SingleInstance("JeekEasyTierManager");
         if (singleInstance.IsRunning)
-            return;
+            return 0;
+
+        AutoUpdate.CleanUp();
 
         singleInstance.StartIPCServer(async _ =>
         {
@@ -53,6 +66,7 @@ class Program
         }
 
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        return 0;
     }
 
     // Avalonia configuration, don't remove; also used by visual designer.

@@ -15,9 +15,13 @@
     <PlatformTarget>x64</PlatformTarget>
     <CETCompat>false</CETCompat>
     <PublishDir>$(OutDir)</PublishDir>
-    <!-- Dev builds are always 0.0.0.0; CI overrides with /p:Version=<commit count>. -->
-    <Version>0.0.0.0</Version>
+    <!-- Dev builds are always 0.0.0; CI overrides with -p:Version=<commit count>.0.0. -->
+    <Version>0.0.0</Version>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="BuildTimeUtc" Value="$([System.DateTime]::UtcNow.ToString('O'))" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.0" />
@@ -44,6 +48,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\JeekTools.NET\JeekTools.csproj" />
+    <ProjectReference Include="..\JeekTools.NET\Update\JeekTools.Update.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

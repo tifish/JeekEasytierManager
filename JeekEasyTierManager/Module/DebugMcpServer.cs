@@ -122,7 +122,7 @@ public static class DebugMcpServer
     {
         var sb = new StringBuilder();
         sb.AppendLine(
-            $"JeekEasyTierManager debug MCP server (build {AutoUpdate.GetLocalCommitCount()})."
+            $"JeekEasyTierManager debug MCP server ({AutoUpdate.DisplayVersion})."
         );
         sb.AppendLine($"Pipe: \\\\.\\pipe\\{Host.PipeName}");
         sb.AppendLine($"ProcessId: {Environment.ProcessId}");
