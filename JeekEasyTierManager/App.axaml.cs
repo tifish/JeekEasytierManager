@@ -3,7 +3,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Jeek.Avalonia.Localization;
 
@@ -52,11 +51,10 @@ public partial class App : Application
 
     private void InitializeTrayIcon()
     {
+        using var iconStream = AssetLoader.Open(new Uri("avares://JeekEasyTierManager/App.ico"));
         _trayIcon = new TrayIcon()
         {
-            Icon = new WindowIcon(
-                new Bitmap(AssetLoader.Open(new Uri("avares://JeekEasyTierManager/App.ico")))
-            ),
+            Icon = new WindowIcon(iconStream),
             IsVisible = true,
         };
 
@@ -104,6 +102,9 @@ public partial class App : Application
 
         UpdateTrayTexts();
         Localizer.LanguageChanged += (sender, e) => UpdateTrayTexts();
+
+        // Attach to Application so Avalonia registers the native Win32 tray icon.
+        TrayIcon.SetIcons(this, _trayIcons);
     }
 
     private static void UpdateTrayTexts()
@@ -126,6 +127,19 @@ public partial class App : Application
             _exitMenuItem.Header = Localizer.Get("Menu_Exit");
     }
 
+    public static void ShowMainWindow()
+    {
+        if (_mainWindow == null)
+            return;
+
+        if (_mainWindow.WindowState == WindowState.Minimized)
+            _mainWindow.WindowState = WindowState.Normal;
+
+        _mainWindow.Show();
+        _mainWindow.Activate();
+        _mainWindow.BringIntoView();
+    }
+
     public static void ToggleMainWindow()
     {
         if (_mainWindow != null)
@@ -136,17 +150,18 @@ public partial class App : Application
             }
             else
             {
-                _mainWindow.Show();
-                _mainWindow.Activate();
-                _mainWindow.BringIntoView();
+                ShowMainWindow();
             }
         }
     }
 
     public static void ExitApplication()
     {
-        // Hide tray icon, or the icon will be more and more.
-        _trayIcon?.IsVisible = false;
+        // Hide and detach tray icon, or ghost icons accumulate in the notification area.
+        if (_trayIcon != null)
+            _trayIcon.IsVisible = false;
+        if (Current != null)
+            TrayIcon.SetIcons(Current, null);
 
         DebugMcpServer.Stop();
         RemoteCall.StopServer();

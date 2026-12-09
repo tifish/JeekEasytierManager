@@ -129,6 +129,17 @@ public static class DebugMcpServer
             }
         }
 
+        var trayIcons = Application.Current != null ? TrayIcon.GetIcons(Application.Current) : null;
+        sb.AppendLine();
+        sb.AppendLine($"TrayIcons ({trayIcons?.Count ?? 0}):");
+        if (trayIcons != null)
+        {
+            foreach (var icon in trayIcons)
+            {
+                sb.AppendLine($"- IsVisible={icon.IsVisible} ToolTip=\"{icon.ToolTipText}\"");
+            }
+        }
+
         return sb.ToString();
     }
 

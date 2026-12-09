@@ -30,27 +30,35 @@ class Program
         )
             return applyExitCode;
 
-        using var singleInstance = new SingleInstance("JeekEasyTierManager");
+        var singleInstanceName =
+#if DEBUG
+            $"JeekEasyTierManager_{McpPipeNames.InstanceId(AppContext.BaseDirectory)}";
+#else
+            "JeekEasyTierManager";
+#endif
+        using var singleInstance = new SingleInstance(singleInstanceName);
         if (singleInstance.IsRunning)
+        {
+            if (!(args.Length > 0 && args[0] == "/hide"))
+                singleInstance.SendMessage("SHOW");
             return 0;
+        }
 
         AutoUpdate.CleanUp();
 
         singleInstance.StartIPCServer(async _ =>
         {
-            // Use Avalonia dispatcher to show window on UI thread
-            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime)
+            try
             {
-                await Dispatcher.UIThread.InvokeAsync(() =>
+                // Use Avalonia dispatcher to show window on UI thread
+                if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime)
                 {
-                    // Ensure the window is shown and brought to front
-                    if (App.MainWindow != null)
-                    {
-                        App.MainWindow.Show();
-                        App.MainWindow.Activate();
-                        App.MainWindow.BringIntoView();
-                    }
-                });
+                    await Dispatcher.UIThread.InvokeAsync(App.ShowMainWindow);
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to show window via IPC: {ex.Message}");
             }
         });
 
