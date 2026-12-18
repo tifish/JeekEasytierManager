@@ -15,6 +15,7 @@ obj
 /bin/*.pdb
 /bin/*.deps.json
 /bin/*.runtimeconfig.json
+/bin/*.runtimeconfig.dev.json
 /bin/Settings
 /bin/Logs
 /version.txt
