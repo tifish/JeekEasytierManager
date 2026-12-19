@@ -169,6 +169,8 @@ public static class DebugMcpServer
                 ["storageLocation"] = StorageManager.ActiveLocation.ToString(),
                 ["hasEasyTier"] = vm.HasEasyTier,
                 ["theme"] = Settings.Theme,
+                ["autoUpdateMe"] = Settings.AutoUpdateMe,
+                ["autoUpdateEasyTier"] = Settings.AutoUpdateEasyTier,
                 ["autoRefreshInfo"] = Settings.AutoRefreshInfo,
                 ["hasSyncPassword"] = !string.IsNullOrEmpty(Settings.SyncPassword),
                 ["configs"] = configs,

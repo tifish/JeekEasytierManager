@@ -13,6 +13,8 @@ namespace JeekEasyTierManager;
 
 public partial class MainViewModel : ObservableObject, IDisposable
 {
+    private bool _isUpdatingMe;
+
     [RelayCommand]
     public async Task UpdateEasyTier(bool clearMessages)
     {
@@ -31,7 +33,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         if (hasUpdate)
         {
-            if (_mainWindow!.IsVisible)
+            if (clearMessages && _mainWindow!.IsVisible)
             {
                 var result = await MessageBoxManager
                     .GetMessageBoxStandard(
@@ -100,85 +102,101 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public async Task UpdateMe(bool clearMessages)
     {
-        if (clearMessages)
-            ClearMessages();
+        if (_isUpdatingMe)
+            return;
 
-        var checkResult = await AutoUpdate.CheckForUpdate();
-
-        if (!string.IsNullOrEmpty(AutoUpdate.DownloadUrl))
-            AddMessage(string.Format(Localizer.Get("Update_CheckingUpdate"), AutoUpdate.DownloadUrl));
-        AddMessage(
-            string.Format(
-                Localizer.Get("Update_MeBuildStatus"),
-                FormatBuildVersion(AutoUpdate.LocalCommitCount),
-                FormatBuildVersion(AutoUpdate.RemoteCommitCount)
-            )
-        );
-
-        if (checkResult == UpdateCheckOutcome.Available)
+        _isUpdatingMe = true;
+        try
         {
-            if (_mainWindow!.IsVisible)
-            {
-                var result = await MessageBoxManager
-                    .GetMessageBoxStandard(
-                        Localizer.Get("Update_MeTitle"),
-                        string.Format(
-                            Localizer.Get("Update_ConfirmMe"),
-                            AutoUpdate.RemoteCommitCount
-                        ),
-                        ButtonEnum.YesNo,
-                        Icon.Question
-                    )
-                    .ShowWindowDialogAsync(_mainWindow!);
-                if (result == ButtonResult.No)
-                    return;
-            }
+            if (clearMessages)
+                ClearMessages();
 
-            AddMessage(Localizer.Get("Update_UpdatingMe"));
+            var checkResult = await AutoUpdate.CheckForUpdate();
 
-            // Download and stage in-app, so a failed download never leaves the user without a
-            // running app; only the final swap happens in the updater script.
-            DownloadProgress = 0;
-            DownloadStatus = string.Format(Localizer.Get("Update_DownloadingProgress"), 0.00);
-            IsDownloading = true;
-            string? stageDir;
-            try
+            if (!string.IsNullOrEmpty(AutoUpdate.DownloadUrl))
+                AddMessage(string.Format(Localizer.Get("Update_CheckingUpdate"), AutoUpdate.DownloadUrl));
+            AddMessage(
+                string.Format(
+                    Localizer.Get("Update_MeBuildStatus"),
+                    FormatBuildVersion(AutoUpdate.LocalCommitCount),
+                    FormatBuildVersion(AutoUpdate.RemoteCommitCount)
+                )
+            );
+
+            if (checkResult == UpdateCheckOutcome.Available)
             {
-                var progress = new Progress<UpdateDownloadProgress>(p =>
+                if (clearMessages && _mainWindow!.IsVisible)
                 {
-                    var percent =
-                        p.TotalBytes is > 0 ? p.ReceivedBytes * 100.0 / p.TotalBytes.Value : 0;
-                    DownloadProgress = percent;
-                    DownloadStatus = string.Format(
-                        Localizer.Get("Update_DownloadingProgress"),
-                        percent
+                    var result = await MessageBoxManager
+                        .GetMessageBoxStandard(
+                            Localizer.Get("Update_MeTitle"),
+                            string.Format(
+                                Localizer.Get("Update_ConfirmMe"),
+                                AutoUpdate.RemoteCommitCount
+                            ),
+                            ButtonEnum.YesNo,
+                            Icon.Question
+                        )
+                        .ShowWindowDialogAsync(_mainWindow!);
+                    if (result == ButtonResult.No)
+                        return;
+                }
+
+                AddMessage(Localizer.Get("Update_UpdatingMe"));
+
+                // Download and stage in-app, so a failed download never leaves the user without a
+                // running app; only the final swap happens in the updater script.
+                DownloadProgress = 0;
+                DownloadStatus = string.Format(Localizer.Get("Update_DownloadingProgress"), 0.00);
+                IsDownloading = true;
+                string? stageDir;
+                try
+                {
+                    var progress = new Progress<UpdateDownloadProgress>(p =>
+                    {
+                        var percent =
+                            p.TotalBytes is > 0 ? p.ReceivedBytes * 100.0 / p.TotalBytes.Value : 0;
+                        DownloadProgress = percent;
+                        DownloadStatus = string.Format(
+                            Localizer.Get("Update_DownloadingProgress"),
+                            percent
+                        );
+                    });
+                    stageDir = await AutoUpdate.DownloadAndStage(progress);
+                }
+                finally
+                {
+                    IsDownloading = false;
+                }
+
+                if (stageDir == null)
+                {
+                    AddMessage(
+                        string.Format(Localizer.Get("Update_MeCheckFailed"), AutoUpdate.FailureReason)
                     );
-                });
-                stageDir = await AutoUpdate.DownloadAndStage(progress);
-            }
-            finally
-            {
-                IsDownloading = false;
-            }
+                    return;
+                }
 
-            if (stageDir == null)
-            {
-                AddMessage(
-                    string.Format(Localizer.Get("Update_MeCheckFailed"), AutoUpdate.FailureReason)
-                );
-                return;
-            }
+                if (!clearMessages && SettingsDialogIsOpen)
+                    return;
 
-            if (!AutoUpdate.Install(stageDir))
-                AddMessage(Localizer.Get("Update_MeFailedLaunchUpdater"));
+                await AppSettings.Save();
+
+                if (!AutoUpdate.Install(stageDir))
+                    AddMessage(Localizer.Get("Update_MeFailedLaunchUpdater"));
+            }
+            else if (checkResult == UpdateCheckOutcome.Failed)
+            {
+                AddMessage(string.Format(Localizer.Get("Update_MeCheckFailed"), AutoUpdate.FailureReason));
+            }
+            else
+            {
+                AddMessage(Localizer.Get("Update_NoMeUpdate"));
+            }
         }
-        else if (checkResult == UpdateCheckOutcome.Failed)
+        finally
         {
-            AddMessage(string.Format(Localizer.Get("Update_MeCheckFailed"), AutoUpdate.FailureReason));
-        }
-        else
-        {
-            AddMessage(Localizer.Get("Update_NoMeUpdate"));
+            _isUpdatingMe = false;
         }
     }
 
