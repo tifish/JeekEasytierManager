@@ -46,6 +46,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="App.ico" />
+    <AdditionalFiles Include="..\bin\Languages.tab" Link="Languages.tab" />
   </ItemGroup>
 
   <ItemGroup>
