@@ -5,9 +5,9 @@ VisualStudioVersion = 17.5.2.0
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JeekEasyTierManager", "JeekEasyTierManager\JeekEasyTierManager.csproj", "{38D0423C-BF13-6A7C-45CE-F21E62AA4B31}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JeekTools", "JeekTools.NET\JeekTools.csproj", "{25B6BA49-6E99-99ED-5E72-E0A75F271FB3}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JeekTools.Core", "JeekTools.NET\src\JeekTools.Core\JeekTools.Core.csproj", "{25B6BA49-6E99-99ED-5E72-E0A75F271FB3}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JeekTools.Update", "JeekTools.NET\Update\JeekTools.Update.csproj", "{9E7B6A21-4D8C-4B2F-9F1A-6C8E3D2A5B47}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JeekTools.Update", "JeekTools.NET\src\JeekTools.Update\JeekTools.Update.csproj", "{9E7B6A21-4D8C-4B2F-9F1A-6C8E3D2A5B47}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tools", "Tools", "{07C2787E-EAC7-C090-1BA3-A61EC2A24D84}"
 EndProject

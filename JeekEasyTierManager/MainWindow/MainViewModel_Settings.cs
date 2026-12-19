@@ -5,7 +5,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Jeek.Avalonia.Localization;
-using RegistryHelper = DotNetRun.Reg;
+using Microsoft.Win32;
 
 namespace JeekEasyTierManager;
 
@@ -30,7 +30,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         await ApplyTheme(Settings.Theme, false);
 
-        StartOnBoot = RegistryHelper.GetValue(RunKeyPath, RunValueName, "") == RunValue;
+        StartOnBoot = string.Equals(
+            Registry.GetValue(RunKeyPath, RunValueName, "") as string,
+            RunValue,
+            StringComparison.Ordinal);
 
         DisableMirrorDownload = Settings.DisableMirrorDownload;
 
@@ -124,12 +127,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
             if (value)
             {
                 // Add to registry startup
-                RegistryHelper.SetValue(RunKeyPath, RunValueName, RunValue);
+                Registry.SetValue(RunKeyPath, RunValueName, RunValue);
             }
             else
             {
                 // Remove from registry startup
-                RegistryHelper.DeleteValue(RunKeyPath, RunValueName);
+                using var key = Registry.CurrentUser.OpenSubKey(
+                    @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run",
+                    writable: true);
+                key?.DeleteValue(RunValueName, throwOnMissingValue: false);
             }
         }
         catch (Exception ex)

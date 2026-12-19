@@ -11,6 +11,7 @@ namespace JeekEasyTierManager;
 public static partial class EasyTierUpdate
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private static readonly HttpClient DownloadHttp = new() { Timeout = TimeSpan.FromMinutes(10) };
 
     [GeneratedRegex(@"/EasyTier/EasyTier/releases/tag/v?([^""'\s<>/?#]+)", RegexOptions.IgnoreCase)]
     private static partial Regex ReleaseTagRegex();
@@ -85,13 +86,29 @@ public static partial class EasyTierUpdate
             if (DownloadUrl == "")
                 return false;
 
-            var downloadPath = await HttpHelper.DownloadFile(
-                DownloadUrl,
-                Path.GetTempPath(),
-                progressCallback
-            );
-            if (downloadPath == null)
-                return false;
+            var fileName = Path.GetFileName(new Uri(DownloadUrl).AbsolutePath);
+            if (string.IsNullOrWhiteSpace(fileName))
+                fileName = $"easytier-v{RemoteVersion}.zip";
+            var downloadPath = Path.Combine(Path.GetTempPath(), fileName);
+            var tempDownloadPath = downloadPath + ".part";
+            var lastReported = -1.0;
+            var progress = progressCallback is null
+                ? null
+                : new Progress<float>(fraction =>
+                {
+                    var percent = Math.Clamp(fraction * 100.0, 0.0, 100.0);
+                    if (percent >= 100.0 || percent - lastReported >= 1.0)
+                    {
+                        lastReported = percent;
+                        progressCallback(percent);
+                    }
+                });
+
+            await using (var fs = new FileStream(tempDownloadPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                await DownloadHttp.DownloadAsync(DownloadUrl, fs, progress).ConfigureAwait(false);
+            }
+            File.Move(tempDownloadPath, downloadPath, overwrite: true);
 
             if (Directory.Exists(AppSettings.EasyTierDirectory))
                 Directory.Delete(AppSettings.EasyTierDirectory, true);
