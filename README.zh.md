@@ -4,7 +4,7 @@
 
 面向 Windows 的 **EasyTier 异地组网图形化管理器**：把多个 EasyTier 配置统一托管为后台 Windows 服务，支持可视化编辑与多节点配置一键同步、实时节点延迟与路由监控、自动更新内核及原生 MCP 接口。
 
-**下载**：[Windows 一键安装脚本 (install.cmd)](https://cnb.cool/tifish-dev/JeekEasytierManager/-/releases/download/latest/install.cmd) | [Windows 桌面版 (zip)](https://cnb.cool/tifish-dev/JeekEasytierManager/-/releases/download/latest/JeekEasyTierManager-win-x64.zip)
+**下载**：[Windows 一键安装 (install.cmd)](https://cnb.cool/tifish-dev/JeekEasytierManager/-/releases/download/latest/install.cmd) | [Windows 便携版 (zip)](https://cnb.cool/tifish-dev/JeekEasytierManager/-/releases/download/latest/JeekEasyTierManager-win-x64.zip)
 
 ## 核心特色
 
