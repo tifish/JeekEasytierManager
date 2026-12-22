@@ -27,4 +27,4 @@
 
 需要 .NET 10 SDK，运行根目录 `Run.cmd` 启动 Debug 版，`Build.cmd` 用于 Release Native AOT 发布。
 
-许可证：[MIT](LICENSE)
+许可证：[Apache-2.0](LICENSE)

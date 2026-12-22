@@ -27,4 +27,4 @@ A Windows GUI manager for **EasyTier mesh networking**: run multiple EasyTier co
 
 Requires the .NET 10 SDK. Run `Run.cmd` for Debug development or `Build.cmd` for Release Native AOT builds.
 
-License: [MIT](LICENSE)
+License: [Apache-2.0](LICENSE)
