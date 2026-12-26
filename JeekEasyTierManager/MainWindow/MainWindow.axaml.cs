@@ -28,6 +28,7 @@ public partial class MainWindow : Window
             if (Program.StartHidden)
             {
                 Hide();
+                App.ScheduleMemoryTrim();
             }
 
             await MainViewModel.Instance.Init();
@@ -68,6 +69,7 @@ public partial class MainWindow : Window
         // Cancel the close event and hide the window instead
         e.Cancel = true;
         Hide();
+        App.ScheduleMemoryTrim();
     }
 
     private void DialogTextBox_Loaded(object? sender, RoutedEventArgs e)

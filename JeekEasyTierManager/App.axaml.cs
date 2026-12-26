@@ -1,5 +1,7 @@
 using System;
+using System.Runtime;
 using Avalonia;
+using Avalonia.Threading;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -11,6 +13,7 @@ namespace JeekEasyTierManager;
 public partial class App : Application
 {
     private static MainWindow? _mainWindow;
+    private static DispatcherTimer? _memoryTrimTimer;
     private static TrayIcons? _trayIcons;
     private static TrayIcon? _trayIcon;
     private static NativeMenuItem? _showHideMenuItem;
@@ -147,12 +150,32 @@ public partial class App : Application
             if (_mainWindow.IsVisible)
             {
                 _mainWindow.Hide();
+                ScheduleMemoryTrim();
             }
             else
             {
                 ShowMainWindow();
             }
         }
+    }
+
+    public static void ScheduleMemoryTrim()
+    {
+        if (_memoryTrimTimer is null)
+        {
+            _memoryTrimTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            _memoryTrimTimer.Tick += (_, _) =>
+            {
+                _memoryTrimTimer.Stop();
+                if (_mainWindow is { IsVisible: true })
+                    return;
+
+                GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+            };
+        }
+        _memoryTrimTimer.Stop();
+        _memoryTrimTimer.Start();
     }
 
     public static void ExitApplication()
@@ -163,6 +186,7 @@ public partial class App : Application
         if (Current != null)
             TrayIcon.SetIcons(Current, null);
 
+        _memoryTrimTimer?.Stop();
         DebugMcpServer.Stop();
         RemoteCall.StopServer();
 
